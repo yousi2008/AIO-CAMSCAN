@@ -15,7 +15,7 @@ jobs:
       - name: Extract uploaded project ZIP
         run: |
           mkdir -p extracted-project
-          unzip -q FairScan-API35-project.zip -d extracted-project
+          unzip -q FairScan-API36-project.zip -d extracted-project
           PROJECT_DIR="$(dirname "$(find extracted-project -type f -name gradlew -print -quit)")"
 
           if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
@@ -36,7 +36,7 @@ jobs:
       - name: Set up Android API 35
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
       - name: Build release APK
         working-directory: ${{ env.PROJECT_DIR }}
