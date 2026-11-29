@@ -77,15 +77,19 @@ suspend fun pagesToExport(
 
         ExportQuality.HIGH -> pages.map { page ->
             PageToExport(page) {
-                val source = imageRepository.source(page.id)
-                val metadata = page.metadata
+                if (page.photoStudioEdited) {
+                    image(page, imageRepository)
+                } else {
+                    val source = imageRepository.source(page.id)
+                    val metadata = page.metadata
                 val colorMode = page.colorMode
                 if (source != null && metadata != null && colorMode != null) {
                     val rotation = page.totalRotation()
                     processedImage(source, metadata, rotation, colorMode, exportQuality)
                 }
-                else
-                    image(page, imageRepository)
+                    else
+                        image(page, imageRepository)
+                }
             }
         }
     }

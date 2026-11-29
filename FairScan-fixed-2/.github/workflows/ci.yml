@@ -55,9 +55,8 @@ jobs:
       - name: Make Gradle executable
         run: chmod +x ./gradlew
 
-      # Release APKs must be signed or Android refuses to install them.
-      # Uses your keystore from repository secrets; if none is set, a temporary
-      # keystore is generated (installable, but each build has a different signature).
+      # Release APKs must use the permanent keystore. Never generate a fallback
+      # keystore: changing the certificate makes installed APKs impossible to update.
       - name: Prepare APK signing
         env:
           KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -66,15 +65,12 @@ jobs:
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           KS="$RUNNER_TEMP/release.jks"
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$KS"
-            STORE_PASS="$KEYSTORE_PASSWORD"; ALIAS="$KEY_ALIAS"; KPASS="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
-          else
-            echo "No signing secrets found, generating a temporary keystore"
-            STORE_PASS="fairscan-temp"; ALIAS="fairscan"; KPASS="fairscan-temp"
-            keytool -genkeypair -v -keystore "$KS" -storepass "$STORE_PASS" -keypass "$KPASS" \
-              -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FairScan"
-          fi
+          test -n "$KEYSTORE_BASE64" || { echo "Missing RELEASE_KEYSTORE_BASE64" >&2; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "Missing RELEASE_KEYSTORE_PASSWORD" >&2; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "Missing RELEASE_KEY_ALIAS" >&2; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "Missing RELEASE_KEY_PASSWORD" >&2; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$KS"
+          STORE_PASS="$KEYSTORE_PASSWORD"; ALIAS="$KEY_ALIAS"; KPASS="$KEY_PASSWORD"
           echo "::add-mask::$STORE_PASS"
           echo "::add-mask::$KPASS"
           {

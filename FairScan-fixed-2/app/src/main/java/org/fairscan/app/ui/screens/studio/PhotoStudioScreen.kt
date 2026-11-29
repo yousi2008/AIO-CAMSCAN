@@ -84,7 +84,12 @@ private enum class BrushMode { REMOVE, RESTORE }
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PhotoStudioScreen(source: Bitmap?, onBack: () -> Unit, onSave: (Bitmap) -> Unit) {
+fun PhotoStudioScreen(
+    source: Bitmap?,
+    onBack: () -> Unit,
+    onSave: (Bitmap) -> Unit,
+    onApplyToPage: (Bitmap) -> Unit,
+) {
     BackHandler { onBack() }
     val initial = remember(source) { source?.let { PhotoStudioProcessor.editableCopy(it) } }
     // `current` is edited in place while brushing; `revision` forces the preview to redraw.
@@ -157,13 +162,20 @@ fun PhotoStudioScreen(source: Bitmap?, onBack: () -> Unit, onSave: (Bitmap) -> U
         },
         bottomBar = {
             Surface(shadowElevation = 8.dp) {
-                Button(
-                    onClick = { current?.let(onSave) },
-                    enabled = current != null,
-                    modifier = Modifier.navigationBarsPadding().fillMaxWidth().padding(16.dp),
-                    shape = RoundedCornerShape(16.dp),
-                ) {
-                    Icon(Icons.Default.Check, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.photo_studio_save))
+                Column(Modifier.navigationBarsPadding().fillMaxWidth().padding(16.dp)) {
+                    Button(
+                        onClick = { current?.let(onApplyToPage) },
+                        enabled = current != null,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
+                        Icon(Icons.Default.Check, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.photo_studio_apply_to_page))
+                    }
+                    TextButton(
+                        onClick = { current?.let(onSave) },
+                        enabled = current != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.photo_studio_save)) }
                 }
             }
         }

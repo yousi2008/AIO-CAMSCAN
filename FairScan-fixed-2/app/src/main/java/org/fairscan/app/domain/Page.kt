@@ -32,9 +32,10 @@ data class ScanPage(
     val manualRotation: Rotation,
     val colorMode: ColorMode?,
     val quadVersion: Int,
+    val photoStudioEdited: Boolean = false,
     val metadata: PageMetadata?,
 ) {
-    fun key() = PageViewKey(id, manualRotation, colorMode, quadVersion)
+    fun key() = PageViewKey(id, manualRotation, colorMode, quadVersion, photoStudioEdited)
     fun totalRotation() = manualRotation.add(metadata?.baseRotation ?: Rotation.R0)
 }
 
@@ -43,6 +44,7 @@ data class PageViewKey(
     val rotation: Rotation,
     val colorMode: ColorMode?,
     val quadVersion: Int,
+    val photoStudioEdited: Boolean = false,
 )
 enum class Rotation(val degrees: Int) {
     R0(0),

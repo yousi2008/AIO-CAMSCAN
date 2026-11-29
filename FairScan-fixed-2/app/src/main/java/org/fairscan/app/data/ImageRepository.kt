@@ -22,6 +22,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import android.graphics.Bitmap
+import java.io.ByteArrayOutputStream
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.int
@@ -98,7 +100,7 @@ class ImageRepository(
 
         return if (metadata != null) {
             metadata.copy(pages = metadata.pages.filter {
-                processedImageFileName(it.id, it.colorMode, it.quadVersion) in filesOnDisk
+                processedImageFileName(it.id, it.colorMode, it.quadVersion, it.photoStudioEdited) in filesOnDisk
             })
         } else {
             DocumentMetadataV2(pages = filesOnDisk.sorted().map { pageFromLegacyFileName(it) })
@@ -138,7 +140,7 @@ class ImageRepository(
         pages.pages().mapNotNull {
             runCatching {
                 val manualRotation = Rotation.fromDegrees(it.manualRotationDegrees)
-                ScanPage(it.id, manualRotation, it.colorMode, it.quadVersion, it.toMetadata())
+                ScanPage(it.id, manualRotation, it.colorMode, it.quadVersion, it.photoStudioEdited, it.toMetadata())
             }.getOrNull()
         }
 
@@ -169,6 +171,34 @@ class ImageRepository(
             // Pre-populate cache for R0
             imageCache.put(key, CompletableDeferred(processed))
         }
+
+    suspend fun applyPhotoStudioEdit(id: String, bitmap: Bitmap) = mutex.withLock {
+        val page = pages.get(id) ?: return@withLock
+        val output = ByteArrayOutputStream()
+        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+            "Unable to encode Photo Studio edit"
+        }
+        val editedPage = page.copy(
+            baseRotationDegrees = Rotation.R0.degrees,
+            manualRotationDegrees = Rotation.R0.degrees,
+            photoStudioEdited = true,
+        )
+        processedDir.listFiles()
+            ?.filter { it.name.startsWith("$id.") || it.name.startsWith("$id-") }
+            ?.forEach { it.delete() }
+        val key = PageViewKey(
+            pageId = id,
+            rotation = Rotation.R0,
+            colorMode = editedPage.colorMode,
+            quadVersion = editedPage.quadVersion,
+            photoStudioEdited = true,
+        )
+        processedImageFile(key).writeBytes(output.toByteArray())
+        pages.update(id) { editedPage }
+        synchronized(imageCache) { imageCache.keys.removeAll { it.pageId == id } }
+        synchronized(thumbnailCache) { thumbnailCache.keys.removeAll { it.pageId == id } }
+        saveMetadata()
+    }
 
     suspend fun setColorMode(id: String, colorMode: ColorMode) {
         updatePage(id) { page, metadata ->
@@ -308,14 +338,14 @@ class ImageRepository(
 
     // --- Other operations ---
 
-    private fun processedImageFileName(id: String, colorMode: ColorMode?, quadVersion: Int) : String {
+    private fun processedImageFileName(id: String, colorMode: ColorMode?, quadVersion: Int, photoStudioEdited: Boolean = false) : String {
         val sb = StringBuilder(id)
         if (colorMode != null)
             sb.append(".").append(colorMode.name.lowercase())
         if (quadVersion > 0)
             sb.append(".q").append(quadVersion)
 
-        if (colorMode == ColorMode.BLACK_AND_WHITE)
+        if (colorMode == ColorMode.BLACK_AND_WHITE || photoStudioEdited)
             sb.append(".png")
         else
             sb.append(".jpg")
@@ -324,7 +354,7 @@ class ImageRepository(
     }
 
     private fun processedImageFile(key: PageViewKey) : File =
-        File(processedDir, processedImageFileName(key.pageId, key.colorMode, key.quadVersion))
+        File(processedDir, processedImageFileName(key.pageId, key.colorMode, key.quadVersion, key.photoStudioEdited))
 
     private fun sourceFile(id: String): File =
         File(sourceDir, "$id.jpg")

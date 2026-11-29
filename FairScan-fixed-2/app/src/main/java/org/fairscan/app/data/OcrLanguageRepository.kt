@@ -19,7 +19,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -27,8 +26,6 @@ import kotlinx.coroutines.withContext
 import org.fairscan.app.data.OcrLanguage.Companion.AVAILABLE_LANGUAGE_CODES
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 class OcrLanguageRepository(
     private val dataStore: DataStore<Preferences>,
@@ -87,55 +84,10 @@ class OcrLanguageRepository(
         val totalBytes: Long?,
     )
 
-    suspend fun downloadLanguage(code: String, onProgress: (DownloadProgress) -> Unit) =
-        withContext(Dispatchers.IO) {
-            require(code in AVAILABLE_LANGUAGE_CODES)
-            tessdataDir.mkdirs()
-
-            val url = URL("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/$code.traineddata")
-            val targetFile = File(tessdataDir, "$code.traineddata")
-            val tempFile = File(tessdataDir, "$code.download")
-
-            val connection = (url.openConnection() as HttpURLConnection)
-            try {
-                connection.requestMethod = "GET"
-                connection.connectTimeout = 15_000
-                connection.readTimeout = 30_000
-                connection.instanceFollowRedirects = true
-                connection.connect()
-                if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                    throw IOException("HTTP ${connection.responseCode}")
-                }
-                connection.inputStream.use { input ->
-                    tempFile.outputStream().use { output ->
-                        val totalBytes = connection.contentLengthLong.takeIf { it > 0 }
-                        val buffer = ByteArray(8192)
-                        var downloadedBytes = 0L
-                        input.use { input ->
-                            tempFile.outputStream().use { output ->
-                                while (true) {
-                                    coroutineContext.ensureActive()
-                                    val read = input.read(buffer)
-                                    if (read < 0) break
-                                    output.write(buffer, 0, read)
-                                    downloadedBytes += read
-                                    onProgress(DownloadProgress(downloadedBytes, totalBytes))
-                                }
-                            }
-                        }
-                    }
-                }
-                if (tempFile.length() < 300_000) {
-                    throw IOException("Downloaded file too small")
-                }
-                if (!tempFile.renameTo(targetFile)) {
-                    throw IOException("Failed to move downloaded file")
-                }
-            } finally {
-                connection.disconnect()
-                tempFile.delete()
-            }
-        }
+    suspend fun downloadLanguage(code: String, onProgress: (DownloadProgress) -> Unit) {
+        require(code in AVAILABLE_LANGUAGE_CODES)
+        throw IOException("FairScan is offline-only; OCR language files must already be installed on the device")
+    }
 
     suspend fun deleteLanguage(code: String) {
         val file = File(tessdataDir, "$code.traineddata")

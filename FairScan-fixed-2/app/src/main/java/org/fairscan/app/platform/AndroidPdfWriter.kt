@@ -16,6 +16,9 @@ package org.fairscan.app.platform
 
 import android.content.res.AssetManager
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.util.Log
 import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSDictionary
@@ -64,11 +67,17 @@ class AndroidPdfWriter(val ocrService: OcrService, val assets: AssetManager) : P
             val ocrDocument = OcrDocument(document, assets)
             for ((index, page) in pages.withIndex()) {
                 val jpegOrPng = page.image.get()
-                val blackAndWhite = page.page.colorMode == ColorMode.BLACK_AND_WHITE
+                val blackAndWhite = page.page.colorMode == ColorMode.BLACK_AND_WHITE && !page.page.photoStudioEdited
                 val image = if (blackAndWhite)
                     createCcittG4Image(document, packBitonal(jpegOrPng))
-                else
-                    JPEGFactory.createFromByteArray(document, jpegOrPng.bytes)
+                else {
+                    val jpegBytes = if (jpegOrPng is org.fairscan.app.domain.Png) {
+                        flattenPngForPdf(jpegOrPng.toBitmap())
+                    } else {
+                        jpegOrPng.bytes
+                    }
+                    JPEGFactory.createFromByteArray(document, jpegBytes)
+                }
 
                 // PDF has 72 points (units) per inch, 1 inch = 25.4 mm
                 val pointsPerMm = 72f / 25.4f
@@ -120,6 +129,19 @@ class AndroidPdfWriter(val ocrService: OcrService, val assets: AssetManager) : P
             }
             // TODO So the whole document is in memory before this line...
             document.save(outputStream)
+        }
+    }
+
+    private fun flattenPngForPdf(bitmap: Bitmap): ByteArray {
+        val flattened = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        Canvas(flattened).apply {
+            drawColor(Color.WHITE)
+            drawBitmap(bitmap, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+        }
+        return ByteArrayOutputStream().use { output ->
+            check(flattened.compress(Bitmap.CompressFormat.JPEG, 95, output))
+            flattened.recycle()
+            output.toByteArray()
         }
     }
 }

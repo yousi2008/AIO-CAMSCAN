@@ -72,8 +72,8 @@
     <string name="scan_resume">Resume scan</string>
     <string name="settings">Settings</string>
     <string name="settings_default_filename">Default filename</string>
-    <string name="settings_ocr_download_error">Download failed. Check your internet connection and that network access is allowed for this app.</string>
-    <string name="settings_ocr_download_intro">Language files are downloaded from the official Tesseract project. Text recognition remains fully offline.</string>
+    <string name="settings_ocr_download_error">This offline-only build cannot download language files. Install a language file on the device first.</string>
+    <string name="settings_ocr_download_intro">Text recognition is fully offline. Language files must already be installed on the device.</string>
     <string name="settings_ocr_downloading">Downloading language file</string>
     <string name="settings_ocr_languages">Languages</string>
     <string name="settings_ocr_languages_available">Available languages</string>
@@ -100,6 +100,7 @@
     <string name="file_saved_to">%1$s saved to %2$s</string>
     <string name="photo_studio" tools:ignore="MissingTranslation">Photo Studio</string>
     <string name="photo_studio_save" tools:ignore="MissingTranslation">Save edited photo</string>
+    <string name="photo_studio_apply_to_page" tools:ignore="MissingTranslation">Apply to page</string>
     <string name="photo_studio_processing" tools:ignore="MissingTranslation">Processing…</string>
     <string name="photo_studio_background" tools:ignore="MissingTranslation">Background eraser</string>
     <string name="photo_studio_dimensions" tools:ignore="MissingTranslation">Canvas dimension</string>

@@ -213,6 +213,9 @@ class MainActivity : ComponentActivity() {
                             source = documentUiState.currentPage?.bitmap,
                             onBack = navigation.back,
                             onSave = ::savePhotoStudioBitmap,
+                            onApplyToPage = { bitmap ->
+                                viewModel.applyPhotoStudioEdit(bitmap) { navigation.back() }
+                            },
                         )
                     }
                     is Screen.Main.Document -> {

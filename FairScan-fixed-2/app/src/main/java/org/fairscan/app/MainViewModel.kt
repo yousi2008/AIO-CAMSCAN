@@ -179,6 +179,19 @@ class MainViewModel(val imageRepository: ImageRepository, logger: Logger): ViewM
         }
     }
 
+    fun applyPhotoStudioEdit(bitmap: Bitmap, onComplete: () -> Unit) {
+        viewModelScope.launch {
+            val page = currentPage()
+            withContext(Dispatchers.IO) {
+                imageRepository.applyPhotoStudioEdit(page.id, bitmap)
+                imageRepository.pages()
+            }.also { pages ->
+                _pages.value = pages
+            }
+            onComplete()
+        }
+    }
+
     fun setCurrentPageColorMode(colorMode: ColorMode) {
         viewModelScope.launch {
             val currentPage = currentPage()

@@ -73,6 +73,16 @@ android {
         "RELEASE_KEY_ALIAS",
         "RELEASE_KEY_PASSWORD"
     ).all { project.hasProperty(it) }
+    val releaseRequested = gradle.startParameter.taskNames.any {
+        it.lowercase().contains("assemblerelease") ||
+            it.lowercase().contains("bundlerelease")
+    }
+    if (releaseRequested && !hasSigning) {
+        throw GradleException(
+            "Permanent release signing is required. Set RELEASE_STORE_FILE, " +
+                "RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, and RELEASE_KEY_PASSWORD."
+        )
+    }
 
     signingConfigs {
         if (hasSigning) {

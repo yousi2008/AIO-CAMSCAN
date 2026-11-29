@@ -50,6 +50,7 @@ data class PageV2(
     val subjectDistance: Float? = null,
     val sourceWidth: Int? = null,
     val sourceHeight: Int? = null,
+    val photoStudioEdited: Boolean = false,
 )
 
 @Serializable
