@@ -15,7 +15,7 @@ jobs:
       - name: Extract uploaded project ZIP
         run: |
           mkdir -p extracted-project
-          unzip -q FairScan-API36-project.zip -d extracted-project
+          unzip -q FairScan-API36-compatible-deps.zip -d extracted-project
           PROJECT_DIR="$(dirname "$(find extracted-project -type f -name gradlew -print -quit)")"
 
           if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
@@ -42,7 +42,7 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
           chmod +x ./gradlew
-          ./gradlew clean assembleRelease --no-daemon --stacktrace
+          ./gradlew clean assembleRelease --no-daemon --stacktrace --warning-mode all
 
       - name: Copy APKs to upload folder
         run: |
