@@ -10,7 +10,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Extract uploaded project ZIP
         run: |
@@ -27,18 +27,16 @@ jobs:
           echo "Project directory: $PROJECT_DIR"
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
-      - name: Set up Android SDK
+      - name: Set up modern Android SDK packages
         uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK packages
-        run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;35.0.0"
+        with:
+          packages: 'platform-tools platforms;android-37 build-tools;35.0.0'
 
       - name: Build release APK
         working-directory: ${{ env.PROJECT_DIR }}
