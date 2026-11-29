@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="about">About</string>
     <string name="add_page">Add page</string>
     <string name="app_name" translatable="false">FairScan</string>
@@ -15,6 +15,9 @@
     <string name="color_mode">Filter</string>
     <string name="color_mode_auto">Automatic</string>
     <string name="color_mode_black_and_white">Black &amp; white</string>
+    <string name="color_mode_magic" tools:ignore="MissingTranslation">Magic</string>
+    <string name="color_mode_vivid" tools:ignore="MissingTranslation">Vivid</string>
+    <string name="color_mode_document" tools:ignore="MissingTranslation">Document</string>
     <string name="color_mode_color">Color</string>
     <string name="color_mode_default">Default filter</string>
     <string name="color_mode_grayscale">Grayscale</string>
@@ -32,8 +35,8 @@
     <string name="error_context_folder">Export folder: %1$s</string>
     <string name="error_context_provider">Provider: %1$s</string>
     <string name="error_export_dir_permission_lost">The selected export folder is no longer accessible. Please choose another folder.</string>
-    <string name="error_file_picker_launch">Failed to launch system file picker on this device</string>
-    <string name="error_file_picker_result">Failed to set export directory</string>
+    <string name="error_file_picker_launch" tools:ignore="MissingTranslation">Failed to launch system file picker on this device</string>
+    <string name="error_file_picker_result" tools:ignore="MissingTranslation">Failed to set export directory</string>
     <string name="error_no_app">No app found to open this file</string>
     <string name="error_occurred">An error occurred</string>
     <string name="error_save">Failed to save file</string>
@@ -95,11 +98,11 @@
     <string name="view_the_full_license">View the full license</string>
     <string name="yes">Yes</string>
     <string name="file_saved_to">%1$s saved to %2$s</string>
-    <string name="photo_studio">Photo Studio</string>
-    <string name="photo_studio_save">Save edited photo</string>
-    <string name="photo_studio_processing">Processing…</string>
-    <string name="photo_studio_background">Background eraser</string>
-    <string name="photo_studio_dimensions">Canvas dimension</string>
+    <string name="photo_studio" tools:ignore="MissingTranslation">Photo Studio</string>
+    <string name="photo_studio_save" tools:ignore="MissingTranslation">Save edited photo</string>
+    <string name="photo_studio_processing" tools:ignore="MissingTranslation">Processing…</string>
+    <string name="photo_studio_background" tools:ignore="MissingTranslation">Background eraser</string>
+    <string name="photo_studio_dimensions" tools:ignore="MissingTranslation">Canvas dimension</string>
     <plurals name="files_saved_to"><item quantity="one">%1$d file saved to %2$s</item><item quantity="other">%1$d files saved to %2$s</item></plurals>
     <plurals name="importing_photos"><item quantity="one">Importing 1 photo</item><item quantity="other">Importing %d photos</item></plurals>
     <plurals name="page_count"><item quantity="one">%d page</item><item quantity="other">%d pages</item></plurals>

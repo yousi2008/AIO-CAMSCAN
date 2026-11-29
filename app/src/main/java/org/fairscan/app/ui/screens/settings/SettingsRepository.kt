@@ -48,13 +48,8 @@ class SettingsRepository(
 
     val defaultColorMode: Flow<DefaultColorMode> =
         dataStore.data.map { prefs ->
-            when (prefs[DEFAULT_COLOR_MODE]) {
-                "AUTO" -> DefaultColorMode.AUTO
-                "COLOR" -> DefaultColorMode.COLOR
-                "GRAYSCALE" -> DefaultColorMode.GRAYSCALE
-                "BLACK_AND_WHITE" -> DefaultColorMode.BLACK_AND_WHITE
-                else -> DefaultColorMode.AUTO
-            }
+            DefaultColorMode.entries.find { it.name == prefs[DEFAULT_COLOR_MODE] }
+                ?: DefaultColorMode.AUTO
         }
 
     val exportDirUri: Flow<String?> =
@@ -70,6 +65,7 @@ class SettingsRepository(
         dataStore.data.map { prefs ->
             when (prefs[EXPORT_FORMAT]) {
                 "JPEG" -> ExportFormat.JPEG
+                "PNG" -> ExportFormat.PNG
                 "PDF", null -> ExportFormat.PDF
                 else -> ExportFormat.PDF
             }
@@ -140,11 +136,15 @@ enum class DefaultColorMode(val colorMode: ColorMode?, val labelResource: Int) {
     COLOR(ColorMode.COLOR, R.string.color_mode_color),
     GRAYSCALE(ColorMode.GRAYSCALE, R.string.color_mode_grayscale),
     BLACK_AND_WHITE(ColorMode.BLACK_AND_WHITE, R.string.color_mode_black_and_white),
+    MAGIC(ColorMode.MAGIC, R.string.color_mode_magic),
+    VIVID(ColorMode.VIVID, R.string.color_mode_vivid),
+    DOCUMENT(ColorMode.DOCUMENT, R.string.color_mode_document),
 }
 
 enum class ExportFormat(val mimeType: String) {
     PDF("application/pdf"),
     JPEG("image/jpeg"),
+    PNG("image/png"),
 }
 
 enum class DefaultFilenameStyle(val pattern: String) {

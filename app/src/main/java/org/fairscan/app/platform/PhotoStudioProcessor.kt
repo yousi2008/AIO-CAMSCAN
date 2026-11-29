@@ -15,48 +15,26 @@
 package org.fairscan.app.platform
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
-import android.graphics.RectF
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Shader
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.math.min
 
-/** Lightweight, offline-first image tools used by Photo Studio. */
+/** Lightweight, offline background removal tools used by Photo Studio. */
 object PhotoStudioProcessor {
-    enum class Filter(val label: String) { ORIGINAL("Original"), MAGIC("Magic"), VIVID("Vivid"), DOCUMENT("Document"), BW("B&W") }
-    data class CanvasPreset(val label: String, val ratio: Float?)
 
-    fun applyFilter(source: Bitmap, filter: Filter): Bitmap {
-        if (filter == Filter.ORIGINAL) return source.copy(Bitmap.Config.ARGB_8888, true)
-        val matrix = when (filter) {
-            Filter.MAGIC -> ColorMatrix(floatArrayOf(1.10f, 0f, 0f, 0f, -8f, 0f, 1.10f, 0f, 0f, -8f, 0f, 0f, 1.10f, 0f, -8f, 0f, 0f, 0f, 1f, 0f))
-            Filter.VIVID -> ColorMatrix().apply { setSaturation(1.45f) }
-            Filter.DOCUMENT -> ColorMatrix(floatArrayOf(1.35f, 0f, 0f, 0f, -34f, 0f, 1.35f, 0f, 0f, -34f, 0f, 0f, 1.35f, 0f, -34f, 0f, 0f, 0f, 1f, 0f))
-            Filter.BW -> ColorMatrix().apply { setSaturation(0f) }
-            else -> ColorMatrix()
-        }
-        val output = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
-        Canvas(output).drawBitmap(source, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(matrix); isAntiAlias = true })
-        if (filter == Filter.BW) {
-            val pixels = IntArray(output.width * output.height)
-            output.getPixels(pixels, 0, output.width, 0, 0, output.width, output.height)
-            for (i in pixels.indices) {
-                val gray = (Color.red(pixels[i]) * .299f + Color.green(pixels[i]) * .587f + Color.blue(pixels[i]) * .114f).toInt()
-                val value = if (gray > 170) 255 else 0
-                pixels[i] = Color.argb(Color.alpha(pixels[i]), value, value, value)
-            }
-            output.setPixels(pixels, 0, output.width, 0, 0, output.width, output.height)
-        }
-        return output
-    }
+    /** Mutable ARGB copy that supports transparency (JPEG-decoded bitmaps report no alpha). */
+    fun editableCopy(source: Bitmap): Bitmap =
+        source.copy(Bitmap.Config.ARGB_8888, true).also { it.setHasAlpha(true) }
 
     /** Multi-seed flood fill with soft edge alpha. It follows the connected background rather than deleting all similar pixels globally. */
     fun removeBackground(source: Bitmap, tolerance: Int): Bitmap {
-        val output = source.copy(Bitmap.Config.ARGB_8888, true)
+        val output = editableCopy(source)
         val width = output.width
         val height = output.height
         val pixels = IntArray(width * height)
@@ -90,45 +68,38 @@ object PhotoStudioProcessor {
         return output
     }
 
-    /** Paint a circular remove/restore stroke. Coordinates and radius are in bitmap pixels. */
-    fun applyBrush(current: Bitmap, restoreSource: Bitmap?, x: Float, y: Float, radius: Float, restore: Boolean): Bitmap {
-        val output = current.copy(Bitmap.Config.ARGB_8888, true)
-        val canvas = Canvas(output)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true }
-        val left = (x - radius).coerceAtLeast(0f)
-        val top = (y - radius).coerceAtLeast(0f)
-        val right = (x + radius).coerceAtMost(current.width.toFloat())
-        val bottom = (y + radius).coerceAtMost(current.height.toFloat())
-        if (restore && restoreSource != null && restoreSource.width == current.width && restoreSource.height == current.height) {
-            canvas.save()
-            val path = android.graphics.Path().apply { addCircle(x, y, radius, android.graphics.Path.Direction.CW) }
-            canvas.clipPath(path)
-            canvas.drawBitmap(restoreSource, 0f, 0f, paint)
-            canvas.restore()
-        } else {
-            paint.color = Color.TRANSPARENT
-            paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
-            canvas.drawCircle(x, y, radius, paint)
+    /**
+     * Paints a remove/restore stroke from (fromX, fromY) to (toX, toY) directly into [target]
+     * (no bitmap copy, so it stays fast while dragging). Coordinates and radius are in bitmap pixels.
+     * Drawing a line between successive points keeps the stroke continuous even on fast swipes.
+     */
+    fun paintStroke(
+        target: Bitmap,
+        restoreSource: Bitmap?,
+        fromX: Float, fromY: Float,
+        toX: Float, toY: Float,
+        radius: Float,
+        restore: Boolean,
+    ) {
+        val canvas = Canvas(target)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            strokeWidth = radius * 2f
         }
-        return output
-    }
-
-    fun fitToCanvas(source: Bitmap, ratio: Float?, transparent: Boolean): Bitmap {
-        if (ratio == null) return source.copy(Bitmap.Config.ARGB_8888, true)
-        val sourceRatio = source.width.toFloat() / source.height
-        val canvasWidth: Int
-        val canvasHeight: Int
-        if (sourceRatio >= ratio) { canvasWidth = source.width; canvasHeight = max(1, (source.width / ratio).toInt()) }
-        else { canvasHeight = source.height; canvasWidth = max(1, (source.height * ratio).toInt()) }
-        val output = Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(output)
-        if (!transparent) canvas.drawColor(Color.WHITE)
-        val scale = min(canvasWidth.toFloat() / source.width, canvasHeight.toFloat() / source.height)
-        val w = source.width * scale
-        val h = source.height * scale
-        val left = (canvasWidth - w) / 2f
-        val top = (canvasHeight - h) / 2f
-        canvas.drawBitmap(source, null, RectF(left, top, left + w, top + h), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        return output
+        if (restore && restoreSource != null &&
+            restoreSource.width == target.width && restoreSource.height == target.height) {
+            paint.shader = BitmapShader(restoreSource, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC)
+        } else {
+            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+        }
+        if (fromX == toX && fromY == toY) {
+            paint.style = Paint.Style.FILL
+            canvas.drawCircle(toX, toY, radius, paint)
+        } else {
+            paint.style = Paint.Style.STROKE
+            canvas.drawLine(fromX, fromY, toX, toY, paint)
+        }
     }
 }

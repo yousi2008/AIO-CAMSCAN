@@ -108,6 +108,30 @@ suspend fun jpegsToExport(
     }
 }
 
+suspend fun pngsToExport(
+    imageRepository: ImageRepository,
+    exportQuality: ExportQuality
+): List<PageToExport<Png>> {
+    return pagesToExport(imageRepository, exportQuality).map {
+        PageToExport(
+            it.page,
+            {
+                val image = it.image.get()
+                when (image) {
+                    is Png -> image
+                    is Jpeg -> {
+                        val mat = image.toMat()
+                        try {
+                            Png.fromMat(mat)
+                        } finally {
+                            mat.release()
+                        }
+                    }
+                }
+            })
+    }
+}
+
 fun resizeToJpeg(png: Png, exportQuality: ExportQuality): Jpeg {
     val input = png.toMat()
     // For JPEG, we resize to the same size as for ColorMode.COLOR

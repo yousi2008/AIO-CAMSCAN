@@ -48,6 +48,7 @@ import org.fairscan.app.data.ImageRepository
 import org.fairscan.app.domain.ExportQuality
 import org.fairscan.app.domain.PageViewKey
 import org.fairscan.app.domain.jpegsToExport
+import org.fairscan.app.domain.pngsToExport
 import org.fairscan.app.domain.pagesToExport
 import org.fairscan.app.ui.screens.settings.ExportFormat
 import org.fairscan.app.ui.screens.settings.ExportFormat.PDF
@@ -181,10 +182,10 @@ class ExportViewModel(container: AppContainer, val imageRepository: ImageReposit
                 }
                 try {
                     val t1 = System.currentTimeMillis()
-                    val result = if (exportFormat == ExportFormat.JPEG) {
-                        generateJpegs(exportQuality, onPageCompleted)
-                    } else {
-                        generatePdf(exportQuality, false, onPageCompleted)
+                    val result = when (exportFormat) {
+                        ExportFormat.JPEG -> generateJpegs(exportQuality, onPageCompleted)
+                        ExportFormat.PNG -> generatePngs(exportQuality, onPageCompleted)
+                        ExportFormat.PDF -> generatePdf(exportQuality, false, onPageCompleted)
                     }
                     _uiState.update { it.copy(result = result) }
                     val t2 = System.currentTimeMillis()
@@ -222,6 +223,23 @@ class ExportViewModel(container: AppContainer, val imageRepository: ImageReposit
         ExportResult.Jpeg(files, sizeInBytes)
     }
 
+    private suspend fun generatePngs(
+        exportQuality: ExportQuality,
+        onPageCompleted: (Int) -> Unit,
+    ): ExportResult.Png = withContext(Dispatchers.IO) {
+        val pngPages = pngsToExport(imageRepository, exportQuality)
+        val timestamp = System.currentTimeMillis()
+        preparationDir.mkdirs()
+        val files = pngPages.mapIndexed { index, page ->
+            val file = File(preparationDir, "$timestamp-${index + 1}.png")
+            file.writeBytes(page.image.get().bytes)
+            onPageCompleted(index + 1)
+            file
+        }.toList()
+        val sizeInBytes = files.sumOf { it.length() }
+        ExportResult.Png(files, sizeInBytes)
+    }
+
     private fun renameFile(source: File, target: File) {
         if (source.absolutePath == target.absolutePath) return
         if (target.exists() && !target.delete()) {
@@ -254,6 +272,17 @@ class ExportViewModel(container: AppContainer, val imageRepository: ImageReposit
                     newFile
                 }
                 result.copy(jpegFiles = renamedFiles, subject = base)
+            }
+            is ExportResult.Png -> {
+                val base = filename.removeSuffix(".png")
+                val files = result.files
+                val renamedFiles = files.mapIndexed { index, file ->
+                    val indexSuffix = if (files.size == 1) "" else "_${index + 1}"
+                    val newFile = File(file.parentFile, "${base}${indexSuffix}.png")
+                    renameFile(file, newFile)
+                    newFile
+                }
+                result.copy(pngFiles = renamedFiles, subject = base)
             }
         }
         _uiState.update { it.copy(result = updated) }
@@ -479,6 +508,16 @@ sealed class ExportResult {
         override val files get() = jpegFiles
         override val pageCount get() = jpegFiles.size
         override val format: ExportFormat = ExportFormat.JPEG
+    }
+
+    data class Png(
+        val pngFiles: List<File>,
+        override val sizeInBytes: Long,
+        override val subject: String = "",
+    ) : ExportResult() {
+        override val files get() = pngFiles
+        override val pageCount get() = pngFiles.size
+        override val format: ExportFormat = ExportFormat.PNG
     }
 }
 

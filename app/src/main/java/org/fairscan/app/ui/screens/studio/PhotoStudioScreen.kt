@@ -19,7 +19,8 @@ import android.graphics.PointF
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,13 +29,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCut
@@ -79,45 +78,69 @@ import kotlin.math.min
 
 private enum class BrushMode { REMOVE, RESTORE }
 
+/**
+ * Photo Studio: background removal only (auto remove + remove/restore brush).
+ * Color filters (Magic, Vivid, Document...) live in the regular filter menu of the document screen.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PhotoStudioScreen(source: Bitmap?, onBack: () -> Unit, onSave: (Bitmap) -> Unit) {
     BackHandler { onBack() }
-    val initial = remember(source) { source?.copy(Bitmap.Config.ARGB_8888, true) }
-    var current by remember(source) { mutableStateOf(initial) }
-    var restoreSource by remember(source) { mutableStateOf<Bitmap?>(initial?.copy(Bitmap.Config.ARGB_8888, true)) }
+    val initial = remember(source) { source?.let { PhotoStudioProcessor.editableCopy(it) } }
+    // `current` is edited in place while brushing; `revision` forces the preview to redraw.
+    var current by remember(source) { mutableStateOf(initial?.let { PhotoStudioProcessor.editableCopy(it) }) }
+    var revision by remember(source) { mutableIntStateOf(0) }
+    var restoreSource by remember(source) { mutableStateOf(initial?.let { PhotoStudioProcessor.editableCopy(it) }) }
     var undoStack by remember(source) { mutableStateOf(emptyList<Bitmap>()) }
     var redoStack by remember(source) { mutableStateOf(emptyList<Bitmap>()) }
-    var filter by remember { mutableStateOf(PhotoStudioProcessor.Filter.ORIGINAL) }
     var tolerance by remember { mutableIntStateOf(34) }
     var brushSize by remember { mutableIntStateOf(42) }
     var brushMode by remember { mutableStateOf(BrushMode.REMOVE) }
     var showOriginal by remember { mutableStateOf(false) }
     var previewSize by remember { mutableStateOf(IntSize.Zero) }
-    var strokeStart by remember { mutableStateOf<Bitmap?>(null) }
 
     fun commit(next: Bitmap) {
-        current?.let { undoStack = undoStack + it.copy(Bitmap.Config.ARGB_8888, true) }
+        // The replaced bitmap is never edited again, so it can be stored without copying.
+        current?.let { undoStack = undoStack + it }
         redoStack = emptyList()
         current = next
+        revision++
     }
     fun undo() {
         val previous = undoStack.lastOrNull() ?: return
-        current?.let { redoStack = redoStack + it.copy(Bitmap.Config.ARGB_8888, true) }
+        current?.let { redoStack = redoStack + it }
         undoStack = undoStack.dropLast(1)
         current = previous
+        revision++
     }
     fun redo() {
         val next = redoStack.lastOrNull() ?: return
-        current?.let { undoStack = undoStack + it.copy(Bitmap.Config.ARGB_8888, true) }
+        current?.let { undoStack = undoStack + it }
         redoStack = redoStack.dropLast(1)
         current = next
+        revision++
     }
     fun pointInBitmap(offset: Offset, bitmap: Bitmap): PointF {
         val scale = min(previewSize.width.toFloat() / bitmap.width, previewSize.height.toFloat() / bitmap.height).coerceAtLeast(.0001f)
         val left = (previewSize.width - bitmap.width * scale) / 2f
         val top = (previewSize.height - bitmap.height * scale) / 2f
-        return PointF(((offset.x - left) / scale).coerceIn(0f, bitmap.width.toFloat()), ((offset.y - top) / scale).coerceIn(0f, bitmap.height.toFloat()))
+        return PointF(
+            ((offset.x - left) / scale).coerceIn(0f, bitmap.width.toFloat()),
+            ((offset.y - top) / scale).coerceIn(0f, bitmap.height.toFloat()),
+        )
+    }
+    fun brushRadius(bitmap: Bitmap): Float =
+        brushSize * bitmap.width / previewSize.width.coerceAtLeast(1).toFloat()
+    fun strokeSegment(bitmap: Bitmap, from: PointF, to: PointF) {
+        PhotoStudioProcessor.paintStroke(
+            target = bitmap,
+            restoreSource = restoreSource,
+            fromX = from.x, fromY = from.y,
+            toX = to.x, toY = to.y,
+            radius = brushRadius(bitmap),
+            restore = brushMode == BrushMode.RESTORE,
+        )
+        revision++
     }
 
     Scaffold(
@@ -126,15 +149,20 @@ fun PhotoStudioScreen(source: Bitmap?, onBack: () -> Unit, onSave: (Bitmap) -> U
                 title = { Text(stringResource(R.string.photo_studio)) },
                 navigationIcon = { IconButton(onClick = onBack) { Text("‹", style = MaterialTheme.typography.headlineLarge) } },
                 actions = {
-                    IconButton(onClick = ::undo, enabled = undoStack.isNotEmpty()) { Icon(Icons.Default.Undo, "Undo") }
-                    IconButton(onClick = ::redo, enabled = redoStack.isNotEmpty()) { Icon(Icons.Default.Redo, "Redo") }
+                    IconButton(onClick = { undo() }, enabled = undoStack.isNotEmpty()) { Icon(Icons.Default.Undo, "Undo") }
+                    IconButton(onClick = { redo() }, enabled = redoStack.isNotEmpty()) { Icon(Icons.Default.Redo, "Redo") }
                     IconButton(onClick = { current?.let(onSave) }, enabled = current != null) { Icon(Icons.Default.Save, "Save") }
                 }
             )
         },
         bottomBar = {
             Surface(shadowElevation = 8.dp) {
-                Button(onClick = { current?.let(onSave) }, enabled = current != null, modifier = Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(16.dp)) {
+                Button(
+                    onClick = { current?.let(onSave) },
+                    enabled = current != null,
+                    modifier = Modifier.navigationBarsPadding().fillMaxWidth().padding(16.dp),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
                     Icon(Icons.Default.Check, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.photo_studio_save))
                 }
             }
@@ -145,53 +173,60 @@ fun PhotoStudioScreen(source: Bitmap?, onBack: () -> Unit, onSave: (Bitmap) -> U
                 Modifier.fillMaxWidth().weight(1f).padding(vertical = 12.dp)
                     .background(Color(0xFFE8EAF0), RoundedCornerShape(20.dp))
                     .onSizeChanged { previewSize = it }
-                    .pointerInput(current, brushMode, brushSize, previewSize) {
-                        detectDragGestures(
-                            onDragStart = { strokeStart = current?.copy(Bitmap.Config.ARGB_8888, true) },
-                            onDragEnd = {
-                                strokeStart?.let { start -> undoStack = undoStack + start; redoStack = emptyList() }
-                                strokeStart = null
-                            },
-                            onDragCancel = { strokeStart?.let { current = it }; strokeStart = null },
-                            onDrag = { change, _ ->
-                                change.consume()
-                                val bitmap = current ?: return@detectDragGestures
+                    // Keyed on Unit on purpose: the state it reads is always current, and keying on
+                    // the edited bitmap would restart the gesture after the first point of a stroke.
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val bitmap = current
+                            if (bitmap == null || showOriginal || previewSize.width == 0) return@awaitEachGesture
+                            val snapshot = PhotoStudioProcessor.editableCopy(bitmap)
+                            var last = pointInBitmap(down.position, bitmap)
+                            strokeSegment(bitmap, last, last)
+                            down.consume()
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) break
                                 val point = pointInBitmap(change.position, bitmap)
-                                current = PhotoStudioProcessor.applyBrush(bitmap, restoreSource, point.x, point.y, brushSize * bitmap.width / previewSize.width.coerceAtLeast(1).toFloat(), brushMode == BrushMode.RESTORE)
+                                strokeSegment(bitmap, last, point)
+                                last = point
+                                change.consume()
                             }
-                        )
+                            undoStack = undoStack + snapshot
+                            redoStack = emptyList()
+                        }
                     },
                 contentAlignment = Alignment.Center
             ) {
                 val preview = if (showOriginal) source else current
-                if (preview != null) Image(preview.asImageBitmap(), "Preview", Modifier.fillMaxSize().padding(12.dp), contentScale = ContentScale.Fit)
+                val imageBitmap = remember(preview, revision) { preview?.asImageBitmap() }
+                if (imageBitmap != null) Image(imageBitmap, "Preview", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                 else Text("Import a photo to start")
                 IconButton(onClick = { showOriginal = !showOriginal }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).background(MaterialTheme.colorScheme.surface.copy(alpha = .9f), RoundedCornerShape(50))) {
                     Icon(if (showOriginal) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Before / after")
                 }
             }
-            Text("Magic filters", style = MaterialTheme.typography.titleMedium)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PhotoStudioProcessor.Filter.entries.forEach { item ->
-                    FilterChip(selected = filter == item, onClick = { filter = item; current?.let { commit(PhotoStudioProcessor.applyFilter(it, item)) } }, label = { Text(item.label) }, leadingIcon = if (filter == item) ({ Icon(Icons.Default.AutoFixHigh, null) }) else null)
-                }
-            }
             Text(stringResource(R.string.photo_studio_background), style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                FilterChip(selected = false, onClick = { current?.let { restoreSource = it.copy(Bitmap.Config.ARGB_8888, true); commit(PhotoStudioProcessor.removeBackground(it, tolerance)) } }, label = { Text("Auto remove") }, leadingIcon = { Icon(Icons.Default.ContentCut, null) })
-                Text("Edge", Modifier.padding(start = 10.dp))
-                Slider(value = tolerance.toFloat(), onValueChange = { tolerance = it.toInt() }, valueRange = 10f..90f, modifier = Modifier.weight(1f))
+                FilterChip(selected = false, onClick = { current?.let { restoreSource = PhotoStudioProcessor.editableCopy(it); commit(PhotoStudioProcessor.removeBackground(it, tolerance)) } }, label = { Text("Auto remove") }, leadingIcon = { Icon(Icons.Default.ContentCut, null) })
+                Text("Edge", Modifier.padding(start = 12.dp))
+                Slider(value = tolerance.toFloat(), onValueChange = { tolerance = it.toInt() }, valueRange = 10f..90f, modifier = Modifier.weight(1f).padding(start = 8.dp))
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = brushMode == BrushMode.REMOVE, onClick = { brushMode = BrushMode.REMOVE }, label = { Text("Brush remove") }, leadingIcon = { Icon(Icons.Default.Brush, null) })
                 FilterChip(selected = brushMode == BrushMode.RESTORE, onClick = { brushMode = BrushMode.RESTORE }, label = { Text("Brush restore") }, leadingIcon = { Icon(Icons.Default.Restore, null) })
-                Text("Size", Modifier.align(Alignment.CenterVertically))
-                Slider(value = brushSize.toFloat(), onValueChange = { brushSize = it.toInt() }, valueRange = 12f..120f, modifier = Modifier.width(140.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("Undoable brush strokes", style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { initial?.let { current = it.copy(Bitmap.Config.ARGB_8888, true); undoStack = emptyList(); redoStack = emptyList(); restoreSource = initial.copy(Bitmap.Config.ARGB_8888, true) } }) { Text("Reset") }
+                Text("Size")
+                Slider(value = brushSize.toFloat(), onValueChange = { brushSize = it.toInt() }, valueRange = 12f..120f, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                TextButton(onClick = {
+                    initial?.let {
+                        current = PhotoStudioProcessor.editableCopy(it)
+                        restoreSource = PhotoStudioProcessor.editableCopy(it)
+                        undoStack = emptyList(); redoStack = emptyList(); revision++
+                    }
+                }) { Text("Reset") }
             }
             Spacer(Modifier.height(4.dp))
         }

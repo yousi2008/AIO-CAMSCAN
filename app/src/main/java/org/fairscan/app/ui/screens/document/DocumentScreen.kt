@@ -88,8 +88,11 @@ import org.fairscan.app.ui.theme.FairScanTheme
 import org.fairscan.imageprocessing.ColorMode
 import org.fairscan.imageprocessing.ColorMode.BLACK_AND_WHITE
 import org.fairscan.imageprocessing.ColorMode.COLOR
+import org.fairscan.imageprocessing.ColorMode.DOCUMENT
 import org.fairscan.imageprocessing.ColorMode.GRAYSCALE
+import org.fairscan.imageprocessing.ColorMode.MAGIC
 import org.fairscan.imageprocessing.ColorMode.ORIGINAL
+import org.fairscan.imageprocessing.ColorMode.VIVID
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -332,6 +335,9 @@ private val ColorMode.labelResource: Int
         COLOR -> R.string.color_mode_color
         GRAYSCALE -> R.string.color_mode_grayscale
         BLACK_AND_WHITE -> R.string.color_mode_black_and_white
+        MAGIC -> R.string.color_mode_magic
+        VIVID -> R.string.color_mode_vivid
+        DOCUMENT -> R.string.color_mode_document
     }
 
 @Composable

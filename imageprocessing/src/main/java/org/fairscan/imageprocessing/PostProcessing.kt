@@ -33,6 +33,9 @@ enum class ColorMode {
     COLOR,
     GRAYSCALE,
     BLACK_AND_WHITE,
+    MAGIC,
+    VIVID,
+    DOCUMENT,
 }
 
 fun enhanceCapturedImage(
@@ -43,7 +46,48 @@ fun enhanceCapturedImage(
         ColorMode.COLOR -> enhanceColorImage(img)
         ColorMode.GRAYSCALE -> enhanceGrayscaleImage(img)
         ColorMode.BLACK_AND_WHITE -> binarizeDocument(img, autoColorMode, maxPixels)
+        ColorMode.MAGIC -> enhanceMagicImage(img)
+        ColorMode.VIVID -> enhanceVividImage(img)
+        ColorMode.DOCUMENT -> enhanceDocumentImage(img)
     }
+}
+
+/** Color enhancement followed by a slight contrast and brightness lift. */
+fun enhanceMagicImage(bgr: Mat): Mat {
+    val base = enhanceColorImage(bgr)
+    val result = Mat()
+    base.convertTo(result, -1, 1.10, -8.0)
+    base.release()
+    return result
+}
+
+/** Color enhancement followed by a saturation boost. */
+fun enhanceVividImage(bgr: Mat): Mat {
+    val base = enhanceColorImage(bgr)
+    val hsv = Mat()
+    Imgproc.cvtColor(base, hsv, Imgproc.COLOR_BGR2HSV)
+    base.release()
+    val channels = ArrayList<Mat>(3)
+    Core.split(hsv, channels)
+    val boosted = Mat()
+    channels[1].convertTo(boosted, -1, 1.45, 0.0) // saturates at 255 for 8-bit images
+    boosted.copyTo(channels[1])
+    boosted.release()
+    Core.merge(channels, hsv)
+    val result = Mat()
+    Imgproc.cvtColor(hsv, result, Imgproc.COLOR_HSV2BGR)
+    hsv.release()
+    releaseAll(channels)
+    return result
+}
+
+/** Color enhancement followed by a strong contrast boost, for a clean paper look. */
+fun enhanceDocumentImage(bgr: Mat): Mat {
+    val base = enhanceColorImage(bgr)
+    val result = Mat()
+    base.convertTo(result, -1, 1.35, -34.0)
+    base.release()
+    return result
 }
 
 fun enhanceColorImage(bgr: Mat, enableWhiteBalance: Boolean = true): Mat {

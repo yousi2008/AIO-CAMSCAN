@@ -55,28 +55,66 @@ jobs:
       - name: Make Gradle executable
         run: chmod +x ./gradlew
 
+      # Release APKs must be signed or Android refuses to install them.
+      # Uses your keystore from repository secrets; if none is set, a temporary
+      # keystore is generated (installable, but each build has a different signature).
+      - name: Prepare APK signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/release.jks"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$KS"
+            STORE_PASS="$KEYSTORE_PASSWORD"; ALIAS="$KEY_ALIAS"; KPASS="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          else
+            echo "No signing secrets found, generating a temporary keystore"
+            STORE_PASS="fairscan-temp"; ALIAS="fairscan"; KPASS="fairscan-temp"
+            keytool -genkeypair -v -keystore "$KS" -storepass "$STORE_PASS" -keypass "$KPASS" \
+              -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FairScan"
+          fi
+          echo "::add-mask::$STORE_PASS"
+          echo "::add-mask::$KPASS"
+          {
+            echo "ORG_GRADLE_PROJECT_RELEASE_STORE_FILE=$KS"
+            echo "ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD=$STORE_PASS"
+            echo "ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS=$ALIAS"
+            echo "ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD=$KPASS"
+          } >> "$GITHUB_ENV"
+
       - name: Build and verify release APKs
         run: ./gradlew clean license check assembleRelease --no-daemon --stacktrace
 
-      - name: Collect APK checksums
-        run: sha256sum app/build/outputs/apk/release/*.apk | tee app/build/outputs/apk/release/SHA256SUMS.txt
+      - name: Verify APK signatures
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          for f in app/build/outputs/apk/release/*.apk; do
+            echo "== $f"; "$APKSIGNER" verify --print-certs "$f" | head -3
+          done
 
-      - name: Upload APK artifacts
-        uses: actions/upload-artifact@v4
+      # Publish only the three raw .apk files (no zip, no extra files).
+      - name: Publish build as GitHub pre-release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
         with:
-          name: FairScan-release-APKs-${{ github.run_number }}
-          path: |
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/apk/release/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 30
+          tag_name: build-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Build ${{ github.run_number }}
+          prerelease: true
+          files: |
+            app/build/outputs/apk/release/*-arm64-v8a.apk
+            app/build/outputs/apk/release/*-armeabi-v7a.apk
+            app/build/outputs/apk/release/*-x86_64.apk
+          fail_on_unmatched_files: true
 
       - name: Publish tagged GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
           files: |
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/apk/release/SHA256SUMS.txt
+            app/build/outputs/apk/release/*-arm64-v8a.apk
+            app/build/outputs/apk/release/*-armeabi-v7a.apk
+            app/build/outputs/apk/release/*-x86_64.apk
           fail_on_unmatched_files: true
