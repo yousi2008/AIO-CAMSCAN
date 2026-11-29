@@ -225,7 +225,7 @@ class MainActivity : ComponentActivity() {
                             onColorModeSelected = { viewModel.setCurrentPageColorMode(it) },
                             onCropClick = { viewModel.onClickOnCropButton() },
                             onPhotoStudioClick = navigation.toPhotoStudioScreen,
-                            onPageReorder = { id, newIndex -> viewModel.movePage(id, newIndex) },
+                            onPageReorder = { id: String, newIndex: Int -> viewModel.movePage(id, newIndex) },
                             onPageSelected = viewModel::onPageSelected
                         )
                     }
