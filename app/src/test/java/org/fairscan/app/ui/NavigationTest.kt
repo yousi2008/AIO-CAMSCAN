@@ -18,6 +18,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.fairscan.app.ui.Screen.Main.Camera
 import org.fairscan.app.ui.Screen.Main.Document
 import org.fairscan.app.ui.Screen.Main.Export
+import org.fairscan.app.ui.Screen.Main.Home
 import org.fairscan.app.ui.Screen.Overlay.About
 import org.fairscan.app.ui.Screen.Overlay.Libraries
 import org.junit.Test
@@ -25,35 +26,40 @@ import org.junit.Test
 class NavigationTest {
 
     @Test
-    fun empty_ScreenStack() {
-        val empty = NavigationState.initial()
-        assertThat(empty.current).isEqualTo(Camera)
-        assertThat(empty.navigateBack()).isEqualTo(empty)
+    fun normal_launch_uses_home_as_root() {
+        val initial = NavigationState.initial()
+        assertThat(initial.current).isEqualTo(Home)
+        assertThat(initial.navigateBack()).isEqualTo(initial)
     }
 
     @Test
-    fun navigate_between_fixed_screens() {
-        val atCamera = NavigationState.initial()
-        val atDocument = atCamera.navigateTo(Document())
-        val atExport = atCamera.navigateTo(Export)
+    fun camera_modes_and_document_screens_return_to_home() {
+        val atHome = NavigationState.initial()
+        val atCamera = atHome.navigateTo(Camera(ShootingMode.SINGLE))
+        val atDocument = atHome.navigateTo(Document())
+        val atExport = atHome.navigateTo(Export)
 
-        assertThat(atCamera.current).isEqualTo(Camera)
+        assertThat(atHome.current).isEqualTo(Home)
+        assertThat(atCamera.current).isEqualTo(Camera(ShootingMode.SINGLE))
         assertThat(atDocument.current).isEqualTo(Document())
         assertThat(atExport.current).isEqualTo(Export)
 
-        assertThat(atCamera.navigateTo(Document())).isEqualTo(atDocument)
+        assertThat(atHome.navigateTo(Document())).isEqualTo(atDocument)
         assertThat(atDocument.navigateTo(Export)).isEqualTo(atExport)
-        assertThat(atDocument.navigateTo(Camera)).isEqualTo(atCamera)
+        assertThat(atDocument.navigateTo(Camera(ShootingMode.BATCH))).isEqualTo(
+            atHome.navigateTo(Camera(ShootingMode.BATCH)),
+        )
 
-        assertThat(atCamera.navigateBack()).isEqualTo(atCamera)
-        assertThat(atDocument.navigateBack()).isEqualTo(atCamera)
-        assertThat(atExport.navigateBack()).isEqualTo(atCamera)
+        assertThat(atHome.navigateBack()).isEqualTo(atHome)
+        assertThat(atCamera.navigateBack()).isEqualTo(atHome)
+        assertThat(atDocument.navigateBack()).isEqualTo(atHome)
+        assertThat(atExport.navigateBack()).isEqualTo(atHome)
     }
 
     @Test
     fun navigate_to_secondary_screens() {
         val atHome = NavigationState.initial()
-        val atCamera = atHome.navigateTo(Camera)
+        val atCamera = atHome.navigateTo(Camera(ShootingMode.BATCH))
 
         val atAboutAfterHome = atHome.navigateTo(About)
         assertThat(atAboutAfterHome.current).isEqualTo(About)
@@ -69,9 +75,9 @@ class NavigationTest {
     }
 
     @Test
-    fun external_call() {
-        val initial = NavigationState.initial()
-        assertThat(initial.current).isEqualTo(Camera)
-        assertThat(initial.navigateBack().current).isEqualTo(Camera)
+    fun external_scan_launch_uses_camera_as_root() {
+        val initial = NavigationState.initial(Camera())
+        assertThat(initial.current).isEqualTo(Camera())
+        assertThat(initial.navigateBack().current).isEqualTo(Camera())
     }
 }

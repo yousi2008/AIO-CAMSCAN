@@ -55,9 +55,11 @@ import org.fairscan.app.data.FileLogger
 import org.fairscan.app.data.ImageRepository
 import org.fairscan.app.ui.Navigation
 import org.fairscan.app.ui.Screen
+import org.fairscan.app.ui.ShootingMode
 import org.fairscan.app.ui.components.rememberCameraPermissionState
 import org.fairscan.app.ui.components.rememberConfirmedNewScan
 import org.fairscan.app.ui.screens.LibrariesScreen
+import org.fairscan.app.ui.screens.HomeScreen
 import org.fairscan.app.ui.screens.ResumeScanScreen
 import org.fairscan.app.ui.screens.about.AboutEvent
 import org.fairscan.app.ui.screens.about.AboutScreen
@@ -105,7 +107,7 @@ class MainActivity : ComponentActivity() {
         val imageRepository = sessionViewModel.imageRepository
         viewModel = viewModels<MainViewModel> {
             appContainer.viewModelFactory {
-                MainViewModel(imageRepository, appContainer.logger)
+                MainViewModel(imageRepository, appContainer.logger, launchMode)
             }
         }.value
         val exportViewModel: ExportViewModel by viewModels {
@@ -169,6 +171,20 @@ class MainActivity : ComponentActivity() {
                     null -> {
                         // waiting to load pages to get an initial screen
                     }
+                    is Screen.Main.Home -> {
+                        HomeScreen(
+                            currentDocument = documentUiState,
+                            navigation = navigation,
+                            onStartMode = { mode ->
+                                viewModel.startNewDocument()
+                                viewModel.navigateTo(Screen.Main.Camera(mode))
+                            },
+                            onContinueProject = {
+                                viewModel.navigateTo(Screen.Main.Camera(ShootingMode.BATCH))
+                            },
+                            onOpenProject = navigation.toDocumentScreen,
+                        )
+                    }
                     is Screen.Main.ResumeScan -> {
                         val requestNewScan = rememberConfirmedNewScan(exportViewModel::hasUnexportedChanges) {
                             viewModel.startNewDocument()
@@ -205,7 +221,8 @@ class MainActivity : ComponentActivity() {
                             onIdCardClicked = {
                                 cameraViewModel.onImportClicked()
                                 pickIdCard.launch("image/*")
-                            }
+                            },
+                            shootingMode = (currentScreen as Screen.Main.Camera).mode,
                         )
                     }
                     is Screen.Main.EditImage -> {
@@ -258,7 +275,7 @@ class MainActivity : ComponentActivity() {
                             onCloseScan = {
                                 exportViewModel.resetFilename()
                                 viewModel.startNewDocument()
-                                viewModel.navigateTo(Screen.Main.Camera)
+                                viewModel.navigateTo(Screen.Main.Home)
                             }
                         )
                     }
@@ -560,7 +577,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun navigation(viewModel: MainViewModel, launchMode: LaunchMode): Navigation = Navigation(
-        toCameraScreen = { viewModel.navigateTo(Screen.Main.Camera) },
+        toCameraScreen = { viewModel.navigateTo(Screen.Main.Camera(ShootingMode.BATCH)) },
         toEditImageScreen = { viewModel.navigateTo(Screen.Main.EditImage) },
         toPhotoStudioScreen = { viewModel.navigateTo(Screen.Main.PhotoStudio) },
         toDocumentScreen = { viewModel.navigateTo(Screen.Main.Document()) },
@@ -583,7 +600,8 @@ class MainActivity : ComponentActivity() {
             }
         },
         shouldDisplayBackButton = {
-            viewModel.currentScreen.value !is Screen.Main.Camera
+            viewModel.currentScreen.value !is Screen.Main.Camera &&
+                    viewModel.currentScreen.value !is Screen.Main.Home
                     || launchMode == LaunchMode.EXTERNAL_SCAN_TO_PDF
         }
     )

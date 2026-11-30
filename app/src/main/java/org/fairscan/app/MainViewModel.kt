@@ -54,7 +54,11 @@ import org.fairscan.imageprocessing.Quad
 import kotlin.math.min
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class MainViewModel(val imageRepository: ImageRepository, logger: Logger): ViewModel() {
+class MainViewModel(
+    val imageRepository: ImageRepository,
+    logger: Logger,
+    private val launchMode: LaunchMode = LaunchMode.NORMAL,
+): ViewModel() {
 
     private val _navigationState = MutableStateFlow<NavigationState?>(null)
     val currentScreen: StateFlow<Screen?> = _navigationState.map { it?.current }
@@ -69,12 +73,12 @@ class MainViewModel(val imageRepository: ImageRepository, logger: Logger): ViewM
 
             _pages.value = pages
 
-            _navigationState.value =
-                if (pages.isEmpty()) {
-                    NavigationState.initial()
-                } else {
-                    NavigationState.initial().navigateTo(Screen.Main.ResumeScan)
-                }
+            val rootScreen = if (launchMode == LaunchMode.NORMAL) {
+                Screen.Main.Home
+            } else {
+                Screen.Main.Camera()
+            }
+            _navigationState.value = NavigationState.initial(rootScreen)
         }
     }
 
@@ -170,7 +174,12 @@ class MainViewModel(val imageRepository: ImageRepository, logger: Logger): ViewM
             }
 
             if (pages.isEmpty()) {
-                navigateTo(Screen.Main.Camera)
+                val emptyDocumentScreen = if (launchMode == LaunchMode.NORMAL) {
+                    Screen.Main.Home
+                } else {
+                    Screen.Main.Camera()
+                }
+                navigateTo(emptyDocumentScreen)
                 _currentPageIndex.value = 0
             } else if (_currentPageIndex.value >= pages.size) {
                 _currentPageIndex.value = pages.size - 1

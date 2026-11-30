@@ -118,6 +118,24 @@
     <string name="photo_studio_feather" tools:ignore="MissingTranslation">Feather</string>
     <string name="photo_studio_size" tools:ignore="MissingTranslation">Size</string>
     <string name="photo_studio_reset" tools:ignore="MissingTranslation">Reset</string>
+    <string name="home_welcome" tools:ignore="MissingTranslation">Scan, organize and continue your work.</string>
+    <string name="home_new_project" tools:ignore="MissingTranslation">Start a new project</string>
+    <string name="home_mode_single" tools:ignore="MissingTranslation">Single</string>
+    <string name="home_mode_single_description" tools:ignore="MissingTranslation">Capture one page at a time.</string>
+    <string name="home_mode_batch" tools:ignore="MissingTranslation">Batch</string>
+    <string name="home_mode_batch_description" tools:ignore="MissingTranslation">Scan several pages into one project.</string>
+    <string name="home_mode_id_card" tools:ignore="MissingTranslation">ID card</string>
+    <string name="home_mode_id_card_description" tools:ignore="MissingTranslation">Combine photos of the front and back.</string>
+    <string name="home_mode_passport_photo" tools:ignore="MissingTranslation">Passport photo</string>
+    <string name="home_mode_passport_photo_description" tools:ignore="MissingTranslation">Use a portrait guide while framing.</string>
+    <string name="home_previous_projects" tools:ignore="MissingTranslation">Recent work</string>
+    <string name="home_current_project" tools:ignore="MissingTranslation">Current scan</string>
+    <string name="home_review_project" tools:ignore="MissingTranslation">Review</string>
+    <string name="home_continue_project" tools:ignore="MissingTranslation">Continue scan</string>
+    <string name="home_no_projects" tools:ignore="MissingTranslation">An in-progress scan will appear here.</string>
+    <string name="camera_mode_id_card_hint" tools:ignore="MissingTranslation">Use the ID card button below to add the front and back.</string>
+    <string name="camera_single_captured_hint" tools:ignore="MissingTranslation">Page captured. Continue to review or export.</string>
+    <string name="passport_photo_guide" tools:ignore="MissingTranslation">Center the face in the frame. Photo rules vary by country.</string>
 
     <plurals name="files_saved_to"><item quantity="one">%1$d file saved to %2$s</item><item quantity="other">%1$d files saved to %2$s</item></plurals>
     <plurals name="importing_photos"><item quantity="one">Importing 1 photo</item><item quantity="other">Importing %d photos</item></plurals>

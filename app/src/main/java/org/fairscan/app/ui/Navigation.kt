@@ -16,19 +16,28 @@ package org.fairscan.app.ui
 
 sealed class Screen {
     sealed class Main : Screen() {
-        object Camera : Main()
+        object Home : Main()
+        data class Camera(val mode: ShootingMode = ShootingMode.BATCH) : Main()
         object EditImage : Main()
         object PhotoStudio : Main()
         data class Document(val initialPage: Int = 0) : Main()
         object Export : Main()
         object ResumeScan : Main()
     }
+
     sealed class Overlay : Screen() {
         object About : Overlay()
         object Libraries : Overlay()
         object Settings : Overlay()
         object OcrLanguages : Overlay()
     }
+}
+
+enum class ShootingMode {
+    SINGLE,
+    BATCH,
+    ID_CARD,
+    PASSPORT_PHOTO,
 }
 
 data class Navigation(
@@ -47,34 +56,29 @@ data class Navigation(
 
 @ConsistentCopyVisibility
 data class NavigationState private constructor(val stack: List<Screen>, val root: Screen.Main) {
-
     companion object {
-        fun initial(): NavigationState {
-            val root = Screen.Main.Camera
-            return NavigationState(listOf(root), root)
-        }
+        fun initial(root: Screen.Main = Screen.Main.Home): NavigationState =
+            NavigationState(listOf(root), root)
     }
 
     val current: Screen get() = stack.last()
 
-    fun navigateTo(destination: Screen): NavigationState {
-        return if (destination is Screen.Overlay) {
+    fun navigateTo(destination: Screen): NavigationState =
+        if (destination is Screen.Overlay) {
             copy(stack = stack + destination)
         } else {
             copy(stack = listOf(destination))
         }
-    }
 
-    fun navigateBack(): NavigationState {
-        return when (current) {
-            root -> this // Back handled by system
-            is Screen.Main.ResumeScan -> this // Back handled by system
-            is Screen.Main.Camera -> this // Back handled by system
-            is Screen.Main.Document -> copy(stack = listOf(Screen.Main.Camera))
-            is Screen.Main.EditImage -> copy(stack = listOf(Screen.Main.Document()))
-            is Screen.Main.PhotoStudio -> copy(stack = listOf(Screen.Main.Document()))
-            is Screen.Main.Export -> copy(stack = listOf(Screen.Main.Camera))
-            is Screen.Overlay -> copy(stack = stack.dropLast(1))
-        }
+    fun navigateBack(): NavigationState = when (current) {
+        root -> this // Back handled by system
+        Screen.Main.Home -> this
+        is Screen.Main.ResumeScan -> copy(stack = listOf(root))
+        is Screen.Main.Camera -> copy(stack = listOf(root))
+        is Screen.Main.Document -> copy(stack = listOf(root))
+        is Screen.Main.EditImage -> copy(stack = listOf(Screen.Main.Document()))
+        is Screen.Main.PhotoStudio -> copy(stack = listOf(Screen.Main.Document()))
+        is Screen.Main.Export -> copy(stack = listOf(root))
+        is Screen.Overlay -> copy(stack = stack.dropLast(1))
     }
 }

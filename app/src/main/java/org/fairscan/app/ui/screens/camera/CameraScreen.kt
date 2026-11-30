@@ -110,6 +110,7 @@ import org.fairscan.app.domain.PageMetadata
 import org.fairscan.app.domain.Rotation.R0
 import org.fairscan.app.ui.Navigation
 import org.fairscan.app.ui.Screen
+import org.fairscan.app.ui.ShootingMode
 import org.fairscan.app.ui.components.CameraPermissionState
 import org.fairscan.app.ui.components.CommonPageListState
 import org.fairscan.app.ui.components.MainActionButton
@@ -137,6 +138,7 @@ fun CameraScreen(
     cameraPermission: CameraPermissionState,
     onImportClicked: () -> Unit,
     onIdCardClicked: () -> Unit,
+    shootingMode: ShootingMode = ShootingMode.BATCH,
 ) {
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
     val document by viewModel.documentUiModel.collectAsStateWithLifecycle()
@@ -263,6 +265,7 @@ fun CameraScreen(
         onRequestCameraPermission = { cameraPermission.request() },
         onImportClicked = onImportClicked,
         onIdCardClicked = onIdCardClicked,
+        shootingMode = shootingMode,
     )
 }
 
@@ -282,6 +285,7 @@ private fun CameraScreenScaffold(
     onRequestCameraPermission: () -> Unit,
     onImportClicked: () -> Unit,
     onIdCardClicked: () -> Unit,
+    shootingMode: ShootingMode,
 ) {
     var focusPoint by remember { mutableStateOf<Offset?>(null) }
     LaunchedEffect(focusPoint) {
@@ -327,6 +331,7 @@ private fun CameraScreenScaffold(
                     focusPoint,
                     onCapture,
                     onTorchSwitched,
+                    shootingMode,
                     modifier.pointerInput(Unit) {
                         detectTapGestures { offset ->
                             focusPoint = offset
@@ -388,6 +393,7 @@ private fun CameraPreviewBox(
     focusPoint: Offset?,
     onCapture: () -> Unit,
     onTorchSwitched: () -> Unit,
+    shootingMode: ShootingMode,
     modifier: Modifier,
 ) {
     Box(
@@ -398,16 +404,69 @@ private fun CameraPreviewBox(
             cameraUiState,
             Modifier.align(Alignment.BottomCenter)
         )
+        if (shootingMode == ShootingMode.PASSPORT_PHOTO) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxHeight(0.55f)
+                    .aspectRatio(0.78f)
+                    .border(2.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
+            )
+        }
+        val modeLabel = when (shootingMode) {
+            ShootingMode.SINGLE -> R.string.home_mode_single
+            ShootingMode.BATCH -> R.string.home_mode_batch
+            ShootingMode.ID_CARD -> R.string.home_mode_id_card
+            ShootingMode.PASSPORT_PHOTO -> R.string.home_mode_passport_photo
+        }
+        Surface(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 16.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(stringResource(modeLabel), style = MaterialTheme.typography.labelLarge)
+                if (shootingMode == ShootingMode.ID_CARD) {
+                    Text(
+                        stringResource(R.string.camera_mode_id_card_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                } else if (shootingMode == ShootingMode.PASSPORT_PHOTO) {
+                    Text(
+                        stringResource(R.string.passport_photo_guide),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+        }
         if (cameraUiState.isDebugMode) {
             MessageBox(cameraUiState.liveAnalysisState.inferenceTime)
         }
         FocusOverlay(focusPoint)
-        CaptureButton(
-            onClick = onCapture,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(16.dp)
-        )
+        if ((shootingMode != ShootingMode.SINGLE && shootingMode != ShootingMode.PASSPORT_PHOTO) ||
+            cameraUiState.pageCount == 0
+        ) {
+            CaptureButton(
+                onClick = onCapture,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(16.dp)
+            )
+        } else {
+            Text(
+                text = stringResource(R.string.camera_single_captured_hint),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(16.dp),
+                color = Color.White,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         if (cameraUiState.torchState.isAvailable) {
             IconButton(
                 onClick = onTorchSwitched,
@@ -743,6 +802,7 @@ private fun ScreenPreview(
             onRequestCameraPermission = {},
             onImportClicked = {},
             onIdCardClicked = {},
+            shootingMode = ShootingMode.BATCH,
         )
     }
 }
