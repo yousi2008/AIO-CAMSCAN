@@ -268,7 +268,12 @@ class CameraViewModel(appContainer: AppContainer): ViewModel() {
         drawCard(front, 70); drawCard(back, height / 2 + 10)
         val bytes = java.io.ByteArrayOutputStream().also { canvasBitmap.compress(Bitmap.CompressFormat.JPEG, 94, it) }.toByteArray()
         val jpeg = Jpeg(bytes)
-        val quad = Quad(Point(0f, 0f), Point(width.toFloat(), 0f), Point(width.toFloat(), height.toFloat()), Point(0f, height.toFloat()))
+        val quad = Quad(
+            Point(0.0, 0.0),
+            Point(width.toDouble(), 0.0),
+            Point(width.toDouble(), height.toDouble()),
+            Point(0.0, height.toDouble())
+        )
         val metadata = PageMetadata(quad, R0, ColorMode.COLOR, null, null)
         return CapturedPage(jpeg, CompletableDeferred(jpeg), metadata, ColorMode.COLOR)
     }

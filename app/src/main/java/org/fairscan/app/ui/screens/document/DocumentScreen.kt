@@ -135,13 +135,14 @@ fun DocumentScreen(
         },
     ) { modifier ->
         DocumentPreview(
-            uiState,
-            { showDeletePageDialog.value = true },
-            onRotateImage,
-            onColorModeSelected,
-            onCropClick,
-            onPhotoStudioClick,
-            modifier
+            uiState = uiState,
+            onDeleteImage = { showDeletePageDialog.value = true },
+            onRotateImage = onRotateImage,
+            onColorModeSelected = onColorModeSelected,
+            onApplyColorModeToAll = onApplyColorModeToAll,
+            onCropClick = onCropClick,
+            onPhotoStudioClick = onPhotoStudioClick,
+            modifier = modifier,
         )
         if (showDeletePageDialog.value) {
             ConfirmationDialog(
@@ -268,6 +269,7 @@ fun RotationButtons(
 fun EditButtons(
     uiState: DocumentUiState,
     onColorModeSelected: (ColorMode) -> Unit,
+    onApplyColorModeToAll: (ColorMode) -> Unit,
     onCropClick: () -> Unit,
     onPhotoStudioClick: () -> Unit,
     modifier: Modifier
@@ -402,6 +404,7 @@ fun DocumentScreenPreview() {
             onDeleteImage = { },
             onRotateImage = { _ -> },
             onColorModeSelected = { },
+            onApplyColorModeToAll = { },
             onCropClick = { },
             onPhotoStudioClick = { },
             onPageReorder = { _,_ -> },

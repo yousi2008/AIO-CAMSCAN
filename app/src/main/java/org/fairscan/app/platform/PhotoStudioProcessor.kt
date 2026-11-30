@@ -19,7 +19,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.BitmapShader
 import android.graphics.Shader
-import android.graphics.PointF
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import org.opencv.android.Utils
@@ -58,7 +57,7 @@ object PhotoStudioProcessor {
             Imgproc.cvtColor(rgba, bgr, Imgproc.COLOR_RGBA2BGR)
             val inset = max(2, min(source.width, source.height) / (18 + tolerance / 30))
             mask.create(source.height, source.width, CvType.CV_8UC1)
-            mask.setTo(Scalar(Imgproc.GC_BGD))
+            mask.setTo(Scalar(Imgproc.GC_BGD.toDouble()))
             val rect = Rect(inset, inset, (source.width - inset * 2).coerceAtLeast(2), (source.height - inset * 2).coerceAtLeast(2))
             Imgproc.grabCut(bgr, mask, rect, bgModel, fgModel, 5, Imgproc.GC_INIT_WITH_RECT)
             val binary = Mat(mask.size(), CvType.CV_8UC1)

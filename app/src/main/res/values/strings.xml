@@ -22,7 +22,7 @@
     <string name="color_mode_default">Default filter</string>
     <string name="color_mode_grayscale">Grayscale</string>
     <string name="color_mode_original">Original</string>
-    <string name="apply_filter_to_all_pages">Apply this filter to all pages</string>
+    <string name="apply_filter_to_all_pages" tools:ignore="MissingTranslation">Apply this filter to all pages</string>
     <string name="contact">Contact</string>
     <string name="copied_logs">Logs copied to clipboard</string>
     <string name="copy_logs">Copy logs</string>
@@ -55,7 +55,7 @@
     <string name="filename">Filename</string>
     <string name="grant_permission">Grant permission</string>
     <string name="import_photos">Import several photos</string>
-    <string name="id_card_mode">ID card: front + back</string>
+    <string name="id_card_mode" tools:ignore="MissingTranslation">ID card: front + back</string>
     <string name="libraries">Libraries</string>
     <string name="libraries_open_source">Open-source libraries</string>
     <string name="license">License</string>
@@ -106,18 +106,18 @@
     <string name="photo_studio_processing" tools:ignore="MissingTranslation">Processing…</string>
     <string name="photo_studio_background" tools:ignore="MissingTranslation">Background eraser</string>
     <string name="photo_studio_dimensions" tools:ignore="MissingTranslation">Canvas dimension</string>
-    <string name="photo_studio_undo">Undo</string>
-    <string name="photo_studio_redo">Redo</string>
-    <string name="photo_studio_preview">Preview</string>
-    <string name="photo_studio_before_after">Before and after</string>
-    <string name="photo_studio_empty">Import a photo to start</string>
-    <string name="photo_studio_auto_remove">Auto remove</string>
-    <string name="photo_studio_brush_remove">Brush remove</string>
-    <string name="photo_studio_brush_restore">Brush restore</string>
-    <string name="photo_studio_edge">Edge</string>
-    <string name="photo_studio_feather">Feather</string>
-    <string name="photo_studio_size">Size</string>
-    <string name="photo_studio_reset">Reset</string>
+    <string name="photo_studio_undo" tools:ignore="MissingTranslation">Undo</string>
+    <string name="photo_studio_redo" tools:ignore="MissingTranslation">Redo</string>
+    <string name="photo_studio_preview" tools:ignore="MissingTranslation">Preview</string>
+    <string name="photo_studio_before_after" tools:ignore="MissingTranslation">Before and after</string>
+    <string name="photo_studio_empty" tools:ignore="MissingTranslation">Import a photo to start</string>
+    <string name="photo_studio_auto_remove" tools:ignore="MissingTranslation">Auto remove</string>
+    <string name="photo_studio_brush_remove" tools:ignore="MissingTranslation">Brush remove</string>
+    <string name="photo_studio_brush_restore" tools:ignore="MissingTranslation">Brush restore</string>
+    <string name="photo_studio_edge" tools:ignore="MissingTranslation">Edge</string>
+    <string name="photo_studio_feather" tools:ignore="MissingTranslation">Feather</string>
+    <string name="photo_studio_size" tools:ignore="MissingTranslation">Size</string>
+    <string name="photo_studio_reset" tools:ignore="MissingTranslation">Reset</string>
 
     <plurals name="files_saved_to"><item quantity="one">%1$d file saved to %2$s</item><item quantity="other">%1$d files saved to %2$s</item></plurals>
     <plurals name="importing_photos"><item quantity="one">Importing 1 photo</item><item quantity="other">Importing %d photos</item></plurals>

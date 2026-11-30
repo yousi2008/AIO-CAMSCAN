@@ -742,6 +742,7 @@ private fun ScreenPreview(
             isCameraPermissionGranted = isCameraPermissionGranted,
             onRequestCameraPermission = {},
             onImportClicked = {},
+            onIdCardClicked = {},
         )
     }
 }
